@@ -20,19 +20,19 @@ class ImmutableUriTest extends UriTestCase
 
     public function test() : void
     {
-        $uri = $this->uriUtility->newUri(
-            scheme: 'https',
-            username: 'boshag',
-            password: 'bopass',
-            host: 'example.net',
-            port: 443,
-            path: '/path/to/file',
-            query: 'foo=bar&baz=dib',
-            fragment: 'results',
-        );
+        $uri = $this->uriUtility
+            ->newUri(
+                scheme: 'https',
+                username: 'boshag',
+                password: 'bopass',
+                host: 'example.net',
+                port: 443,
+                path: '/path/to/file',
+                query: 'foo=bar&baz=dib',
+                fragment: 'results',
+            );
 
-        $uri = $uri
-            ->withScheme('http')
+        $uri = $uri->withScheme('http')
             ->withUsername(null)
             ->withPassword(null)
             ->withHost('example.net')
@@ -53,7 +53,10 @@ class ImmutableUriTest extends UriTestCase
     {
         $uri = $this->uriUtility->newUri();
         $this->expectException(UriThrowable::class);
-        $this->expectExceptionMessage('Immutable values must be null, scalar, or array.');
+
+        $this->expectExceptionMessage(
+            'Immutable values must be null, scalar, or array.',
+        );
 
         /** @phpstan-ignore argument.type */
         $uri->withQueryParams([(object) []]);

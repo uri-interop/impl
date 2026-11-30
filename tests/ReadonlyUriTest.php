@@ -15,16 +15,17 @@ class ReadonlyUriTest extends UriTestCase
 
     public function test() : void
     {
-        $uri = $this->uriUtility->newUri(
-            scheme: 'https',
-            username: 'boshag',
-            password: 'bopass',
-            host: 'example.net',
-            port: 443,
-            path: '/path/to/file',
-            query: 'foo=bar&baz=dib',
-            fragment: 'results',
-        );
+        $uri = $this->uriUtility
+            ->newUri(
+                scheme: 'https',
+                username: 'boshag',
+                password: 'bopass',
+                host: 'example.net',
+                port: 443,
+                path: '/path/to/file',
+                query: 'foo=bar&baz=dib',
+                fragment: 'results',
+            );
 
         $expect = 'https://boshag:bopass@example.net:443/path/to/file?foo=bar&baz=dib#results';
         $this->assertSame($expect, (string) $uri);

@@ -111,7 +111,7 @@ abstract class Uri implements UriStruct
         $uriString = '';
 
         if ($this->scheme !== null) {
-           $uriString .= "{$this->scheme}:";
+            $uriString .= "{$this->scheme}:";
         }
 
         if ($this->authority !== null) {
@@ -141,10 +141,7 @@ abstract class Uri implements UriStruct
             return null;
         }
 
-        return http_build_query(
-            $queryParams,
-            encoding_type: PHP_QUERY_RFC3986
-        );
+        return http_build_query($queryParams, encoding_type: PHP_QUERY_RFC3986);
     }
 
     /**

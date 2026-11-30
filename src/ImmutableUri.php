@@ -143,7 +143,7 @@ class ImmutableUri extends Uri implements ImmutableUriStruct
             }
 
             throw new UriException(
-                "Immutable values must be null, scalar, or array."
+                "Immutable values must be null, scalar, or array.",
             );
         }
 

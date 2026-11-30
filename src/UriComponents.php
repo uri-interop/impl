@@ -84,47 +84,12 @@ class UriComponents
     ];
 
     /**
-     * @param ?percent_encoded_string $username
-     * @param ?percent_encoded_string $password
-     * @param ?percent_composed_string $host
-     * @param percent_composed_string $path
-     * @param ?composed_string $query
-     * @param ?percent_composed_string $fragment
-     */
-    public function __construct(
-        public ?string $scheme = null,
-        public ?string $username = null,
-        public ?string $password = null,
-        public ?string $host = null,
-        public ?int $port = null,
-        public string $path = '',
-        public ?string $query = null,
-        public ?string $fragment = null,
-    ) {
-    }
-
-    /**
-     * @return array{
-     *     scheme: ?string,
-     *     username: ?percent_encoded_string,
-     *     password: ?percent_encoded_string,
-     *     host: ?percent_composed_string,
-     *     port: ?int,
-     *     path: percent_composed_string,
-     *     query: ?composed_string,
-     *     fragment: ?percent_composed_string,
-     * }
-     */
-    public function asArray()
-    {
-        return (array) $this;
-    }
-
-    /**
      * The algorithm herein is taken directly from
      * <https://datatracker.ietf.org/doc/html/rfc3986/#appendix-B>.
      */
-    public static function newFromParsed(string|Stringable $uriString) : UriComponents
+    public static function newFromParsed(
+        string|Stringable $uriString,
+    ) : UriComponents
     {
         $components = new UriComponents();
 
@@ -148,7 +113,7 @@ class UriComponents
 
     protected static function parseAuthority(
         ?string $authority,
-        UriComponents $components
+        UriComponents $components,
     ) : void
     {
         if ($authority === null) {
@@ -166,7 +131,7 @@ class UriComponents
             //        2 1     3      54
             $authority,
             $matches,
-            PREG_UNMATCHED_AS_NULL
+            PREG_UNMATCHED_AS_NULL,
         );
 
         $matches += array_fill(1, 5, null);
@@ -198,7 +163,9 @@ class UriComponents
         // present in a base URI; the other components may be empty or
         // undefined.
         if (trim((string) $base->scheme) === '') {
-            throw new UriException('Expected scheme in base UriStruct, actually missing.');
+            throw new UriException(
+                'Expected scheme in base UriStruct, actually missing.',
+            );
         }
 
         $target = new UriComponents();
@@ -255,7 +222,10 @@ class UriComponents
      * The algorithm herein is taken directly from
      * <https://datatracker.ietf.org/doc/html/rfc3986/#section-5.2.3>.
      */
-    protected static function mergePaths(UriStruct $base, UriStruct $relative) : string
+    protected static function mergePaths(
+        UriStruct $base,
+        UriStruct $relative,
+    ) : string
     {
         // If the base URI has a defined authority component and an empty
         // path, then return a string consisting of "/" concatenated with the
@@ -293,7 +263,7 @@ class UriComponents
         while ($input !== '') {
             // A.  If the input buffer begins with a prefix of "../" or "./",
             //     then remove that prefix from the input buffer; otherwise,
-             if (str_starts_with($input, '../')) {
+            if (str_starts_with($input, '../')) {
                 $input = substr($input, 3);
                 continue;
             } elseif (str_starts_with($input, './')) {
@@ -408,7 +378,9 @@ class UriComponents
     // https://datatracker.ietf.org/doc/html/rfc3986/#section-6.2.2.3
     public static function normalizePath(string $path) : string
     {
-        return (string) static::normalizeEncodedChars(static::removeDotSegments($path));
+        return (string) static::normalizeEncodedChars(
+            static::removeDotSegments($path),
+        );
     }
 
     public static function normalizeQuery(?string $query) : ?string
@@ -439,5 +411,42 @@ class UriComponents
 
         assert(is_string($input));
         return strtr($input, static::DECODE_UNRESERVED_CHARS);
+    }
+
+    /**
+     * @param ?percent_encoded_string $username
+     * @param ?percent_encoded_string $password
+     * @param ?percent_composed_string $host
+     * @param percent_composed_string $path
+     * @param ?composed_string $query
+     * @param ?percent_composed_string $fragment
+     */
+    public function __construct(
+        public ?string $scheme = null,
+        public ?string $username = null,
+        public ?string $password = null,
+        public ?string $host = null,
+        public ?int $port = null,
+        public string $path = '',
+        public ?string $query = null,
+        public ?string $fragment = null,
+    ) {
+    }
+
+    /**
+     * @return array{
+     *     scheme: ?string,
+     *     username: ?percent_encoded_string,
+     *     password: ?percent_encoded_string,
+     *     host: ?percent_composed_string,
+     *     port: ?int,
+     *     path: percent_composed_string,
+     *     query: ?composed_string,
+     *     fragment: ?percent_composed_string,
+     * }
+     */
+    public function asArray()
+    {
+        return (array) $this;
     }
 }

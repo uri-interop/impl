@@ -15,7 +15,7 @@ class MutableUri extends Uri implements MutableUriStruct
             return $this->composeQuery($this->queryParams);
         }
 
-        set (?string $query) {
+        set(?string $query) {
             $this->queryParams = $this->parseQuery($query);
         }
     }
