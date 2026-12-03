@@ -7,23 +7,71 @@ use UriInterop\Interface\ImmutableUriStruct;
 
 class ImmutableUri extends Uri implements ImmutableUriStruct
 {
+    public protected(set) ?string $scheme;
+
+    public protected(set) ?string $username;
+
+    public protected(set) ?string $password;
+
+    public protected(set) ?string $host;
+
+    public protected(set) ?int $port;
+
+    public protected(set) string $path;
+
+    public protected(set) ?string $query;
+
+    public protected(set) ?string $fragment;
+
     /**
      * @inheritdoc
      */
     public protected(set) ?array $queryParams;
 
     public function __construct(
-        public protected(set) ?string $scheme = null,
-        public protected(set) ?string $username = null,
-        public protected(set) ?string $password = null,
-        public protected(set) ?string $host = null,
-        public protected(set) ?int $port = null,
-        public protected(set) string $path = '',
-        public protected(set) ?string $query = null,
-        public protected(set) ?string $fragment = null,
+        ?string $scheme = null,
+        ?string $username = null,
+        ?string $password = null,
+        ?string $host = null,
+        ?int $port = null,
+        string $path = '',
+        ?string $query = null,
+        ?string $fragment = null,
     ) {
-        $this->queryParams = $this->parseQuery($this->query);
-        $this->query = $this->composeQuery($this->queryParams);
+        // not promoted, since promoted properties are assigned before this check
+        if (isset($this->path)) {
+            throw new UriException("Cannot re-initialize an immutable URI.");
+        }
+
+        $this->scheme = $scheme;
+        $this->username = $username;
+        $this->password = $password;
+        $this->host = $host;
+        $this->port = $port;
+        $this->path = $path;
+        $this->query = $query;
+        $this->fragment = $fragment;
+        $this->queryParams = $this->parseQuery($query);
+    }
+
+    public function __get(string $name) : never
+    {
+        throw new UriException(
+            'Cannot read undefined property ' . static::class . "::\${$name}.",
+        );
+    }
+
+    public function __set(string $name, mixed $value) : never
+    {
+        throw new UriException(
+            'Cannot create dynamic property ' . static::class . "::\${$name}.",
+        );
+    }
+
+    // without this, ?? and a nested isset() call __get()
+    public function __isset(string $name) : bool
+    {
+        return false;
     }
 
     /**

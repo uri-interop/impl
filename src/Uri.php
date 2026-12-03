@@ -67,7 +67,11 @@ abstract class Uri implements UriStruct
             }
 
             $userinfo = (string) $this->username;
-            $userinfo .= $this->password ? ':' . (string) $this->password : '';
+
+            if ($this->password !== null) {
+                $userinfo .= ':' . $this->password;
+            }
+
             return $userinfo;
         }
     }
@@ -85,18 +89,16 @@ abstract class Uri implements UriStruct
                 return null;
             }
 
-            $authority = ($this->userinfo) ? $this->userinfo : '';
+            $authority = '';
 
-            if ($authority && $this->host) {
-                $authority .= "@";
+            if ($this->userinfo !== null) {
+                $authority .= "{$this->userinfo}@";
             }
 
-            if ($this->host) {
-                $authority .= $this->host;
+            $authority .= (string) $this->host;
 
-                if ($this->port !== null) {
-                    $authority .= ":{$this->port}";
-                }
+            if ($this->port !== null) {
+                $authority .= ":{$this->port}";
             }
 
             return $authority;
@@ -141,7 +143,7 @@ abstract class Uri implements UriStruct
             return null;
         }
 
-        return http_build_query($queryParams, encoding_type: PHP_QUERY_RFC3986);
+        return http_build_query($queryParams, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -153,9 +155,51 @@ abstract class Uri implements UriStruct
             return null;
         }
 
-        parse_str($query, $queryParams);
+        // parse_str() warns past max_input_vars, as its Note says
+        [$queryParams] = $this->silencedCall(
+            function () use ($query) : array {
+                parse_str($query, $queryParams);
+
+                return $queryParams;
+            },
+        );
 
         /** @var query_params_array $queryParams */
         return $queryParams;
+    }
+
+    /**
+     * Calls a function with PHP warnings and notices silenced, so that no
+     * error handler turns one into an exception. Returns the call's result
+     * and the first message silenced.
+     *
+     * Unlike the `@` operator or error_reporting(0), this keeps the
+     * message from any error handler at all, including one that ignores
+     * error_reporting().
+     *
+     * @template T
+     * @param callable() : T $call
+     * @return array{T, ?string}
+     */
+    protected function silencedCall(callable $call) : array
+    {
+        $error = null;
+
+        set_error_handler(
+            function (
+                int $errno,
+                string $errstr,
+            ) use (&$error) : bool {
+                $error ??= $errstr;
+
+                return true;
+            },
+        );
+
+        try {
+            return [$call(), $error];
+        } finally {
+            restore_error_handler();
+        }
     }
 }

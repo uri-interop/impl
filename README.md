@@ -17,8 +17,8 @@ Each implementation provides a different kind of mutability, ranging from readon
 ### _ReadonlyUri_
 
 ```php
-use UriInterop\Impl\Readonly\ReadonlyUri;
-use UriInterop\Impl\Readonly\ReadonlyUriUtility;
+use UriInterop\Impl\ReadonlyUri;
+use UriInterop\Impl\ReadonlyUriUtility;
 
 $utility = new ReadonlyUriUtility();
 
@@ -36,8 +36,8 @@ $normalized = $utility->normalizeUri($resolved);
 ### _ImmutableUri_
 
 ```php
-use UriInterop\Impl\Immutable\ImmutableUri;
-use UriInterop\Impl\Immutable\ImmutableUriUtility;
+use UriInterop\Impl\ImmutableUri;
+use UriInterop\Impl\ImmutableUriUtility;
 
 $utility = new ImmutableUriUtility();
 
@@ -57,10 +57,10 @@ $normalized = $utility->normalizeUri($resolved);
 ### _MutableUri_
 
 ```php
-use UriInterop\Impl\Mutable\MutableUri;
-use UriInterop\Impl\Mutable\MutableUriUtility;
+use UriInterop\Impl\MutableUri;
+use UriInterop\Impl\MutableUriUtility;
 
-$utility = new ImmutableUriUtility();
+$utility = new MutableUriUtility();
 
 $base = $utility->parseUri('https://example.com');
 $base->path = '/foo/bar';
@@ -101,7 +101,7 @@ assert($relativeImmutableUri instanceof ImmutableUri);
 /** @var MutableUriUtility $mutableUtility */
 $resolvedMutableUri = $mutableUtility->resolveUri(
     $baseReadonlyUri,
-    $relativeReadonlyUri,
+    $relativeImmutableUri,
 );
 
 assert($resolvedMutableUri instanceof MutableUri);

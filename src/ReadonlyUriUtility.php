@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace UriInterop\Impl;
 
+use Stringable;
 use UriInterop\Interface\UriStruct;
 
 /**
- * @method ReadonlyUri parseUri(string $uriString)
- * @method ReadonlyUri normalizeUri(string $uriString)
+ * @method ReadonlyUri parseUri(string|Stringable $uriString)
+ * @method ReadonlyUri normalizeUri(UriStruct $uri)
  * @method ReadonlyUri resolveUri(UriStruct $base, UriStruct $relative)
  */
 class ReadonlyUriUtility extends UriUtility

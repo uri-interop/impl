@@ -14,6 +14,9 @@ use UriInterop\Interface\UriTypeAliases;
  */
 class UriComponents
 {
+    /**
+     * @var array<string, string>
+     */
     protected const array DECODE_UNRESERVED_CHARS = [
         '%2D' => '-',
         '%2E' => '.',
@@ -93,14 +96,20 @@ class UriComponents
     {
         $components = new UriComponents();
 
-        preg_match(
+        $matched = preg_match(
             // 12            3  4          5       6  7        8 9
-            '~^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?~',
+            '~^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?~s',
             //           2 1            43        5         76      98
             (string) $uriString,
             $matches,
             PREG_UNMATCHED_AS_NULL,
         );
+
+        if ($matched === false) {
+            throw new UriException(
+                'Parsing URI failed: ' . preg_last_error_msg() . '.',
+            );
+        }
 
         $matches += array_fill(1, 9, null);
         $components->scheme = $matches[2];
@@ -111,6 +120,7 @@ class UriComponents
         return $components;
     }
 
+    // https://datatracker.ietf.org/doc/html/rfc3986/#section-3.2
     protected static function parseAuthority(
         ?string $authority,
         UriComponents $components,
@@ -120,33 +130,39 @@ class UriComponents
             return;
         }
 
-        if ($authority === '') {
+        // the last @ ends the userinfo, as with parse_url()
+        $at = strrpos($authority, '@');
+
+        if ($at !== false) {
+            $userinfo = explode(':', substr($authority, 0, $at), 2);
+            $components->username = $userinfo[0];
+            $components->password = $userinfo[1] ?? null;
+            $authority = substr($authority, $at + 1);
+        }
+
+        // the port is all digits after the last colon
+        $colon = strrpos($authority, ':');
+        $port = $colon === false ? null : substr($authority, $colon + 1);
+
+        if ($port === null || ($port !== '' && ! ctype_digit($port))) {
             $components->host = $authority;
             return;
         }
 
-        preg_match(
-            // 12         3    4 5
-            '~^(([^@]*)@)?(.+?)(:(\d*))?$~',
-            //        2 1     3      54
-            $authority,
-            $matches,
-            PREG_UNMATCHED_AS_NULL,
-        );
+        $components->host = substr($authority, 0, (int) $colon);
 
-        $matches += array_fill(1, 5, null);
-
-        if ($matches[1]) {
-            $userinfo = explode(':', (string) $matches[2]);
-            $components->username = $userinfo[0];
-            $components->password = $userinfo[1] ?? null;
+        if ($port === '') {
+            return;
         }
 
-        $components->host = $matches[3];
-
-        if (! empty($matches[5])) {
-            $components->port = (int) $matches[5];
+        // (int) gives PHP_INT_MAX for digits too large for an int
+        if ((string) (int) $port !== (ltrim($port, '0') ?: '0')) {
+            throw new UriException(
+                'Expected port of at most ' . PHP_INT_MAX . ", actually '{$port}'.",
+            );
         }
+
+        $components->port = (int) $port;
     }
 
     /**
@@ -215,6 +231,7 @@ class UriComponents
         }
 
         $target->fragment = $relative->fragment;
+        $target->assertRecomposable();
         return $target;
     }
 
@@ -341,16 +358,26 @@ class UriComponents
      */
     public static function newFromNormalized(UriStruct $uri) : UriComponents
     {
-        return new UriComponents(
+        // a relative-path reference keeps its dot-segments for resolution
+        $removeDotSegments = $uri->scheme !== null
+            || $uri->authority !== null
+            || str_starts_with($uri->path, '/');
+
+        $components = new UriComponents(
             scheme: static::normalizeScheme($uri->scheme),
             username: static::normalizeUsername($uri->username),
             password: static::normalizePassword($uri->password),
             host: static::normalizeHost($uri->host),
             port: $uri->port,
-            path: static::normalizePath($uri->path),
+            path: $removeDotSegments
+                ? static::normalizePath($uri->path)
+                : static::normalizePathKeepingDotSegments($uri->path),
             query: static::normalizeQuery($uri->query),
             fragment: static::normalizeFragment($uri->fragment),
         );
+
+        $components->assertRecomposable();
+        return $components;
     }
 
     // https://datatracker.ietf.org/doc/html/rfc3986/#section-6.2.2.1
@@ -362,7 +389,14 @@ class UriComponents
     // https://datatracker.ietf.org/doc/html/rfc3986/#section-6.2.2.1
     public static function normalizeHost(?string $host) : ?string
     {
-        return $host === null ? null : strtolower($host);
+        if ($host === null) {
+            return null;
+        }
+
+        // lowercase after decoding, then uppercase what is still percent-encoded
+        return static::normalizeEncodedChars(
+            strtolower((string) static::normalizeEncodedChars($host)),
+        );
     }
 
     public static function normalizeUsername(?string $username) : ?string
@@ -378,9 +412,16 @@ class UriComponents
     // https://datatracker.ietf.org/doc/html/rfc3986/#section-6.2.2.3
     public static function normalizePath(string $path) : string
     {
-        return (string) static::normalizeEncodedChars(
-            static::removeDotSegments($path),
+        // decode first, so that %2E%2E is removed as ..
+        return static::removeDotSegments(
+            (string) static::normalizeEncodedChars($path),
         );
+    }
+
+    // a relative-path reference keeps its dot-segments for resolution
+    public static function normalizePathKeepingDotSegments(string $path) : string
+    {
+        return (string) static::normalizeEncodedChars($path);
     }
 
     public static function normalizeQuery(?string $query) : ?string
@@ -403,14 +444,45 @@ class UriComponents
             return null;
         }
 
-        $input = preg_replace_callback(
+        $output = preg_replace_callback(
             '/%[0-9a-f][0-9a-f]/i',
-            fn (array $matches) : string => strtoupper($matches[0]),
+            function (array $matches) use ($input) : string {
+                [$triplet, $offset] = $matches[0];
+
+                $triplet = strtoupper($triplet);
+
+                $decoded = static::DECODE_UNRESERVED_CHARS[$triplet] ?? $triplet;
+
+                // a hex digit decoded after a stray % would make a new triplet
+                if (
+                    ctype_xdigit($decoded)
+                    && static::followsStrayPercent($input, $offset)
+                ) {
+                    return $triplet;
+                }
+
+                return $decoded;
+            },
             $input,
+            flags: PREG_OFFSET_CAPTURE,
         );
 
-        assert(is_string($input));
-        return strtr($input, static::DECODE_UNRESERVED_CHARS);
+        assert(is_string($output));
+        return $output;
+    }
+
+    protected static function followsStrayPercent(
+        string $input,
+        int $offset,
+    ) : bool
+    {
+        // a negative string offset would read from the end
+        return ($offset >= 1 && $input[$offset - 1] === '%')
+            || (
+                $offset >= 2
+                && $input[$offset - 2] === '%'
+                && ctype_xdigit($input[$offset - 1])
+            );
     }
 
     /**
@@ -431,6 +503,24 @@ class UriComponents
         public ?string $query = null,
         public ?string $fragment = null,
     ) {
+    }
+
+    // without an authority, a path starting with // would parse back as one
+    protected function assertRecomposable() : void
+    {
+        if (! $this->hasAuthority() && str_starts_with($this->path, '//')) {
+            throw new UriException(
+                "Expected authority for path starting with '//', actually missing.",
+            );
+        }
+    }
+
+    protected function hasAuthority() : bool
+    {
+        return $this->username !== null
+            || $this->password !== null
+            || $this->host !== null
+            || $this->port !== null;
     }
 
     /**

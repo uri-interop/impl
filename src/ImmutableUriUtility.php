@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace UriInterop\Impl;
 
+use Stringable;
 use UriInterop\Interface\UriStruct;
 
 /**
- * @method ImmutableUri parseUri(string $uriString)
- * @method ImmutableUri normalizeUri(string $uriString)
+ * @method ImmutableUri parseUri(string|Stringable $uriString)
+ * @method ImmutableUri normalizeUri(UriStruct $uri)
  * @method ImmutableUri resolveUri(UriStruct $base, UriStruct $relative)
  */
 class ImmutableUriUtility extends UriUtility
